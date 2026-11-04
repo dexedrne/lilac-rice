@@ -1,0 +1,124 @@
+/* power profile indicator (added 2026-06-23) — red alert if it flips to performance */
+#custom-powerprofile {
+	padding: 0 8px;
+	color: #a6e3a1;
+}
+#custom-powerprofile.balanced {
+	color: #a6e3a1;
+}
+#custom-powerprofile.low-power {
+	color: #89b4fa;
+}
+#custom-powerprofile.performance {
+	color: #11111b;
+	background: #f38ba8;
+	border-radius: 6px;
+	font-weight: bold;
+}
+
+/* CPU boost toggle (2026-09-04) — sits next to the power profile. Mauve when boost is
+   live, dimmed when parked. The .manual wash marks a deliberate hold, matching the way
+   #custom-powerprofile.battery distinguishes automatic from deliberate. */
+#custom-cpuboost {
+	padding: 0 8px;
+}
+#custom-cpuboost.on {
+	color: #cba6f7;
+}
+#custom-cpuboost.off {
+	color: #6c7086;
+}
+#custom-cpuboost.manual {
+	background: rgba(203, 166, 247, 0.18);
+	border-radius: 6px;
+}
+
+/* Travel mode (2026-09-01): saver held on even while plugged in. Peach = "not normal AC behaviour". */
+#custom-powerprofile.travel {
+	color: #11111b;
+	background: #fab387;
+	border-radius: 6px;
+	font-weight: bold;
+}
+/* On battery (2026-09-01): low-power entered automatically by unplugging, as opposed
+   to a deliberate pick. Subtle blue wash so the two are tellable apart at a glance. */
+#custom-powerprofile.battery {
+	background: rgba(137, 180, 250, 0.18);
+	border-radius: 6px;
+}
+
+/* Thermal guard: boost limited or heavy jobs paused. */
+#custom-powerprofile.guarded {
+	background: rgba(249, 226, 175, 0.28);
+	border-radius: 6px;
+}
+#custom-powerprofile.emergency {
+	color: #11111b;
+	background: #f38ba8;
+	border-radius: 6px;
+	font-weight: bold;
+}
+
+/* ── Bar chips ────────────────────────────────────────────────────────────────
+   Every small tool indicator on the right is a chip: one glyph (+ a number or name), same size,
+   same padding, grouped into a rounded tray. The state is the class the script emits:
+   ok = green · off = gray · warn = amber · error = red · busy = amber glow · rec = red pill.
+   One tray (#chips): [gear drawer: screen record] tailscale, kvm */
+#chips {
+	background-color: rgba(16, 2, 20, 0.45);
+	border-radius: 9px;
+	padding: 0 2px;
+	margin: 1px 3px;
+}
+
+#custom-toolshandle,
+#custom-screenrec,
+#custom-tailscale,
+#custom-kvm {
+	min-width: 18px;
+	padding: 2px 7px;
+	margin: 1px 1px;
+	font-size: 14px;
+	color: #8a86a3;
+	border-radius: 7px;
+	transition: color 0.2s, background-color 0.2s;
+}
+
+#custom-toolshandle.ok, #custom-screenrec.ok, #custom-tailscale.ok, #custom-kvm.ok {
+	color: #a6e3a1;
+}
+#custom-toolshandle.off, #custom-screenrec.off, #custom-tailscale.off, #custom-kvm.off {
+	color: #8a86a3;
+}
+#custom-toolshandle.warn, #custom-screenrec.warn, #custom-tailscale.warn, #custom-kvm.warn {
+	color: #f9e2af;
+}
+#custom-toolshandle.error, #custom-screenrec.error, #custom-tailscale.error, #custom-kvm.error {
+	color: #f38ba8;
+}
+#custom-tailscale.busy, #custom-kvm.busy {
+	color: #fab387;
+	animation-name: pulse_amber;
+	animation-duration: 1.8s;
+	animation-timing-function: ease-in-out;
+	animation-iteration-count: infinite;
+	animation-direction: alternate;
+}
+#custom-toolshandle.rec,
+#custom-screenrec.rec {
+	color: #ffffff;
+	background-color: #dc2626;
+}
+
+#custom-toolshandle:hover, #custom-screenrec:hover, #custom-tailscale:hover, #custom-kvm:hover {
+	background-color: rgba(203, 166, 247, 0.20);
+}
+#custom-toolshandle.rec:hover,
+#custom-screenrec.rec:hover {
+	background-color: #ef4444;
+}
+
+@keyframes pulse_amber {
+	from { text-shadow: 0 0 3px rgba(250, 179, 135, 0.30); }
+	to   { text-shadow: 0 0 10px rgba(250, 179, 135, 0.90); }
+}

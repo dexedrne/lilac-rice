@@ -1,0 +1,415 @@
+#!/usr/bin/env -S python3 -I
+"""hyprctl compatibility shim for Hyprland 0.57+ (Lua config).
+
+Hyprland 0.57 dropped hyprlang: `hyprctl dispatch <name> <args>` and
+`hyprctl keyword <option> <value>` in the old style no longer work. The
+JaKooLit scripts, waybar, swaync, hypridle and ~/bin scripts still call them.
+lua/env.lua puts this directory first on PATH for everything Hyprland starts,
+so those calls land here and are rewritten into Lua:
+
+  hyprctl dispatch workspace 3       ->  hyprctl dispatch 'hl.dsp.focus({ workspace = "3" })'
+  hyprctl keyword general:layout x   ->  hyprctl eval 'hl.config({ ["general.layout"] = "x" })'
+  hyprctl getoption general:layout   ->  hyprctl getoption general.layout
+
+Anything already in the new form, and every other command, is passed through
+unchanged to /usr/bin/hyprctl. Set HYPRCTL_COMPAT_DEBUG=1 to print the
+translation instead of running it.
+"""
+import os
+import re
+import shutil
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def real_hyprctl():
+    if os.access("/usr/bin/hyprctl", os.X_OK):
+        return "/usr/bin/hyprctl"
+    path = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep)
+                           if os.path.realpath(p) != HERE)
+    found = shutil.which("hyprctl", path=path)
+    if not found:
+        sys.exit("hyprctl-compat: real hyprctl not found")
+    return found
+
+
+class NoTranslation(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- helpers
+
+def lq(s):
+    """Lua string literal."""
+    s = str(s).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    return '"' + s + '"'
+
+
+def ltable(d):
+    parts = []
+    for k, v in d.items():
+        parts.append(f"{k} = {v}")
+    return "{ " + ", ".join(parts) + " }"
+
+
+def num(s):
+    s = s.strip()
+    if re.fullmatch(r"[+-]?\d+", s):
+        return str(int(s))
+    if re.fullmatch(r"[+-]?(\d+\.\d*|\.\d+|\d+)", s):
+        return repr(float(s))
+    return None
+
+
+def lvalue(s):
+    """Config value -> Lua literal (number / bool / string)."""
+    s = s.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
+        s = s[1:-1]
+    n = num(s)
+    if n is not None:
+        return n
+    low = s.lower()
+    if low in ("true", "yes", "on"):
+        return "true"
+    if low in ("false", "no", "off"):
+        return "false"
+    return lq(s)
+
+
+DIRS = {"l": "left", "r": "right", "u": "up", "t": "up", "d": "down", "b": "down",
+        "left": "left", "right": "right", "up": "up", "down": "down"}
+
+
+def split_sel(arg):
+    """'3,address:0x1' -> ('3', 'address:0x1')"""
+    if "," in arg:
+        a, b = arg.split(",", 1)
+        return a.strip(), b.strip()
+    return arg.strip(), None
+
+
+def pos_expr(tok, axis):
+    """'15%' -> "monitor_w*0.15"; '120' -> 120"""
+    m = re.fullmatch(r"(-?[\d.]+)%", tok)
+    if m:
+        return lq(f"monitor_{axis}*{float(m.group(1)) / 100:g}")
+    n = num(tok)
+    return n if n is not None else lq(tok)
+
+
+RULE_FLAGS = {"float": "float", "tile": "tile", "pin": "pin", "center": "center",
+              "fullscreen": "fullscreen", "maximize": "maximize", "pseudo": "pseudo",
+              "noinitialfocus": "no_initial_focus", "no_initial_focus": "no_initial_focus",
+              "nofocus": "no_focus", "no_focus": "no_focus", "noanim": "no_anim",
+              "no_anim": "no_anim", "noblur": "no_blur", "no_blur": "no_blur"}
+
+
+def exec_rules(text):
+    rules = {}
+    for r in text.split(";"):
+        r = r.strip()
+        if not r:
+            continue
+        name, _, rest = r.partition(" ")
+        rest = rest.strip()
+        if name in RULE_FLAGS and rest in ("", "on", "1", "true"):
+            rules[RULE_FLAGS[name]] = "true"
+        elif name in ("size", "move") and len(rest.split()) == 2:
+            a, b = rest.split()
+            rules[name] = "{ " + pos_expr(a, "w") + ", " + pos_expr(b, "h") + " }"
+        elif name in ("workspace", "monitor", "opacity"):
+            rules[name] = lq(rest)
+        else:
+            sys.stderr.write(f"hyprctl-compat: dropped exec rule '{r}'\n")
+    return rules
+
+
+def xy_args(arg):
+    """'exact 10 20,address:0x1' -> (x, y, relative, window)"""
+    body, sel = split_sel(arg)
+    toks = body.split()
+    exact = bool(toks) and toks[0] == "exact"
+    if exact:
+        toks = toks[1:]
+    if len(toks) != 2 or num(toks[0]) is None or num(toks[1]) is None:
+        raise NoTranslation(f"cannot parse coordinates '{arg}'")
+    d = {"x": num(toks[0]), "y": num(toks[1]), "relative": "false" if exact else "true"}
+    if sel:
+        d["window"] = lq(sel)
+    return d
+
+
+# ---------------------------------------------------------------- dispatchers
+
+def dispatcher(name, arg):
+    """Legacy dispatcher -> Lua expression building an hl.dsp dispatcher."""
+    name = name.strip().lower()
+    arg = (arg or "").strip()
+
+    if name == "exec":
+        m = re.match(r"^\[(.*?)\]\s*(.*)$", arg, re.S)
+        if m:
+            return f"hl.dsp.exec_cmd({lq(m.group(2))}, {ltable(exec_rules(m.group(1)))})"
+        return f"hl.dsp.exec_cmd({lq(arg)})"
+    if name == "execr":
+        return f"hl.dsp.exec_raw({lq(arg)})"
+    if name == "exit":
+        return "hl.dsp.exit()"
+    if name in ("killactive",):
+        return "hl.dsp.window.close()"
+    if name in ("forcekillactive",):
+        return "hl.dsp.window.kill()"
+    if name == "closewindow":
+        return f"hl.dsp.window.close({{ window = {lq(arg)} }})"
+    if name == "killwindow":
+        return f"hl.dsp.window.kill({{ window = {lq(arg)} }})"
+    if name == "workspace":
+        return f"hl.dsp.focus({{ workspace = {lq(arg)} }})"
+    if name in ("movetoworkspace", "movetoworkspacesilent"):
+        ws, sel = split_sel(arg)
+        d = {"workspace": lq(ws), "follow": "true" if name == "movetoworkspace" else "false"}
+        if sel:
+            d["window"] = lq(sel)
+        return f"hl.dsp.window.move({ltable(d)})"
+    if name in ("togglefloating", "setfloating", "settiled"):
+        d = {}
+        if arg and arg not in ("active",):
+            d["window"] = lq(arg)
+        if name != "togglefloating":
+            d["action"] = lq("enable" if name == "setfloating" else "disable")
+        return f"hl.dsp.window.float({ltable(d)})"
+    if name == "fullscreen":
+        mode = arg.split()[0] if arg else "0"
+        d = {"mode": lq("maximized")} if mode == "1" else {}
+        return f"hl.dsp.window.fullscreen({ltable(d)})"
+    if name == "pseudo":
+        return "hl.dsp.window.pseudo()"
+    if name == "pin":
+        return f"hl.dsp.window.pin({ltable({'window': lq(arg)} if arg else {})})"
+    if name == "centerwindow":
+        return "hl.dsp.window.center()"
+    if name == "movefocus":
+        return f"hl.dsp.focus({{ direction = {lq(DIRS.get(arg, arg))} }})"
+    if name == "movewindow":
+        if arg.startswith("mon:"):
+            return f"hl.dsp.window.move({{ monitor = {lq(arg[4:])} }})"
+        return f"hl.dsp.window.move({{ direction = {lq(DIRS.get(arg, arg))} }})"
+    if name == "swapwindow":
+        return f"hl.dsp.window.swap({{ direction = {lq(DIRS.get(arg, arg))} }})"
+    if name in ("resizeactive", "moveactive"):
+        d = xy_args(arg)
+        fn = "resize" if name == "resizeactive" else "move"
+        return f"hl.dsp.window.{fn}({ltable(d)})"
+    if name in ("resizewindowpixel", "movewindowpixel"):
+        d = xy_args(arg)
+        fn = "resize" if name == "resizewindowpixel" else "move"
+        return f"hl.dsp.window.{fn}({ltable(d)})"
+    if name == "cyclenext":
+        d = {}
+        if "prev" in arg.split():
+            d["next"] = "false"
+        if "tiled" in arg.split():
+            d["tiled"] = "true"
+        if "floating" in arg.split():
+            d["floating"] = "true"
+        return f"hl.dsp.window.cycle_next({ltable(d)})"
+    if name == "focuswindow":
+        return f"hl.dsp.focus({{ window = {lq(arg)} }})"
+    if name == "focusmonitor":
+        return f"hl.dsp.focus({{ monitor = {lq(arg)} }})"
+    if name == "focusurgentorlast":
+        return "hl.dsp.focus({ urgent_or_last = true })"
+    if name == "focuscurrentorlast":
+        return "hl.dsp.focus({ last = true })"
+    if name == "togglespecialworkspace":
+        return f"hl.dsp.workspace.toggle_special({lq(arg or 'special')})"
+    if name == "togglegroup":
+        return "hl.dsp.group.toggle()"
+    if name == "changegroupactive":
+        return "hl.dsp.group.prev()" if arg in ("b", "prev") else "hl.dsp.group.next()"
+    if name == "bringactivetotop":
+        return 'hl.dsp.window.alter_zorder({ mode = "top" })'
+    if name == "alterzorder":
+        mode, sel = split_sel(arg)
+        d = {"mode": lq(mode)}
+        if sel:
+            d["window"] = lq(sel)
+        return f"hl.dsp.window.alter_zorder({ltable(d)})"
+    if name == "layoutmsg":
+        return f"hl.dsp.layout({lq(arg)})"
+    if name == "splitratio":
+        return f"hl.dsp.layout({lq('splitratio ' + arg)})"
+    if name in ("togglesplit", "swapsplit", "movetoroot", "preselect"):
+        return f"hl.dsp.layout({lq((name + ' ' + arg).strip())})"
+    if name == "dpms":
+        toks = arg.split()
+        act = {"on": "enable", "off": "disable", "toggle": "toggle"}.get(toks[0] if toks else "toggle", "toggle")
+        d = {"action": lq(act)}
+        if len(toks) > 1:
+            d["monitor"] = lq(toks[1])
+        return f"hl.dsp.dpms({ltable(d)})"
+    if name == "submap":
+        return f"hl.dsp.submap({lq(arg)})"
+    if name == "forcerendererreload":
+        return "hl.dsp.force_renderer_reload()"
+    if name == "movecurrentworkspacetomonitor":
+        return f"hl.dsp.workspace.move({{ monitor = {lq(arg)} }})"
+    if name == "moveworkspacetomonitor":
+        ws, _, mon = arg.partition(" ")
+        return f"hl.dsp.workspace.move({{ workspace = {lq(ws)}, monitor = {lq(mon.strip())} }})"
+    if name == "swapactiveworkspaces":
+        a, _, b = arg.partition(" ")
+        return f"hl.dsp.workspace.swap_monitors({{ monitor1 = {lq(a)}, monitor2 = {lq(b.strip())} }})"
+    if name == "renameworkspace":
+        ws, _, nm = arg.partition(" ")
+        return f"hl.dsp.workspace.rename({{ workspace = {lq(ws)}, name = {lq(nm.strip())} }})"
+    if name == "global":
+        return f"hl.dsp.global({lq(arg)})"
+    if name == "event":
+        return f"hl.dsp.event({lq(arg)})"
+    if name == "pass":
+        return f"hl.dsp.pass({{ window = {lq(arg)} }})"
+    if name == "tagwindow":
+        tag, _, sel = arg.partition(" ")
+        d = {"tag": lq(tag)}
+        if sel.strip():
+            d["window"] = lq(sel.strip())
+        return f"hl.dsp.window.tag({ltable(d)})"
+    if name == "movecursortocorner":
+        return f"hl.dsp.cursor.move_to_corner({{ corner = {num(arg) or 0} }})"
+    if name == "movecursor":
+        x, _, y = arg.partition(" ")
+        return f"hl.dsp.cursor.move({{ x = {num(x)}, y = {num(y)} }})"
+    raise NoTranslation(f"no Lua translation for dispatcher '{name}'")
+
+
+# ---------------------------------------------------------------- keywords
+
+def keyword(key, value):
+    """Legacy `keyword` -> Lua statement for `hyprctl eval`."""
+    key = key.strip()
+    value = value.strip()
+    if key in ("bind", "binde", "bindl", "bindel", "bindr", "bindm", "bindn", "bindln"):
+        parts = [p.strip() for p in value.split(",", 3)]
+        while len(parts) < 4:
+            parts.append("")
+        mods, k, disp, darg = parts
+        keys = " + ".join([m for m in mods.split() if m] + [k])
+        flags = key[4:]
+        opts = {}
+        if "e" in flags: opts["repeating"] = "true"
+        if "l" in flags: opts["locked"] = "true"
+        if "r" in flags: opts["release"] = "true"
+        if "n" in flags: opts["non_consuming"] = "true"
+        if "m" in flags: opts["mouse"] = "true"
+        if "m" in flags and disp in ("movewindow", "resizewindow"):
+            expr = "hl.dsp.window.drag()" if disp == "movewindow" else "hl.dsp.window.resize()"
+        else:
+            expr = dispatcher(disp, darg)
+        o = (", " + ltable(opts)) if opts else ""
+        return f"hl.bind({lq(keys)}, {expr}{o})"
+    if key == "unbind":
+        mods, _, k = value.partition(",")
+        keys = " + ".join([m for m in mods.split() if m] + [k.strip()])
+        return f"hl.unbind({lq(keys)})"
+    m = re.fullmatch(r"device\[(.+)\]:(\w+)", key)
+    if m:
+        return f"hl.device({{ name = {lq(m.group(1))}, {m.group(2)} = {lvalue(value)} }})"
+    if key.startswith("$") or key in ("windowrule", "windowrulev2", "layerrule", "source", "exec", "exec-once", "env"):
+        raise NoTranslation(f"keyword '{key}' has no 0.57 equivalent here; change the Lua config instead")
+    if key == "monitor":
+        raise NoTranslation("keyword monitor: edit ~/.config/hypr/monitors.lua instead")
+    opt = key.replace(":", ".")
+    return f"hl.config({{ [{lq(opt)}] = {lvalue(value)} }})"
+
+
+# ---------------------------------------------------------------- main
+
+def translate(cmd, args):
+    """Returns (cmd, args) to pass to the real hyprctl."""
+    if cmd == "dispatch" and args:
+        joined = " ".join(args)
+        if joined.lstrip().startswith("hl."):
+            return cmd, args
+        name, rest = args[0], " ".join(args[1:])
+        return "dispatch", [dispatcher(name, rest)]
+    if cmd == "keyword" and args:
+        if len(args) == 1:
+            k, _, v = args[0].partition(" ")
+        else:
+            k, v = args[0], " ".join(args[1:])
+        return "eval", [keyword(k, v)]
+    if cmd == "getoption" and args:
+        return cmd, [args[0].replace(":", ".")] + args[1:]
+    return cmd, args
+
+
+def split_batch(s):
+    out, cur, i = [], "", 0
+    while i < len(s):
+        ch = s[i]
+        if ch == "\\" and i + 1 < len(s):
+            cur += s[i + 1]; i += 2; continue
+        if ch == ";":
+            out.append(cur); cur = ""
+        else:
+            cur += ch
+        i += 1
+    out.append(cur)
+    return [c.strip() for c in out if c.strip()]
+
+
+def main(argv):
+    real = real_hyprctl()
+    debug = os.environ.get("HYPRCTL_COMPAT_DEBUG") == "1"
+    flags, i = [], 0
+    batch = None
+    while i < len(argv) and argv[i].startswith("-"):
+        a = argv[i]
+        if a == "--batch":
+            batch = argv[i + 1] if i + 1 < len(argv) else ""
+            i += 2
+            continue
+        flags.append(a)
+        if a in ("-i", "--instance") and i + 1 < len(argv):
+            flags.append(argv[i + 1]); i += 1
+        i += 1
+    rest = argv[i:]
+
+    if batch is not None:
+        rc = 0
+        for item in split_batch(batch):
+            toks = item.split(None, 2)
+            cmd = toks[0]
+            if cmd == "keyword" and len(toks) >= 2:
+                a = [toks[1], toks[2] if len(toks) > 2 else ""]
+            elif cmd == "dispatch" and len(toks) >= 2:
+                a = item.split()[1:2] + ([item.split(None, 2)[2]] if len(toks) > 2 else [])
+            else:
+                a = toks[1:]
+            rc |= run(real, flags, cmd, a, debug)
+        return rc
+
+    if not rest:
+        os.execv(real, [real] + flags)
+    return run(real, flags, rest[0], rest[1:], debug)
+
+
+def run(real, flags, cmd, args, debug):
+    try:
+        cmd2, args2 = translate(cmd, args)
+    except NoTranslation as e:
+        sys.stderr.write(f"hyprctl-compat: {e}\n")
+        return 1
+    argv = [real] + flags + [cmd2] + args2
+    if debug:
+        print(" ".join(argv[1:]))
+        return 0
+    import subprocess
+    return subprocess.call(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

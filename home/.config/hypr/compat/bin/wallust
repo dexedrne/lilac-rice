@@ -1,0 +1,11 @@
+#!/bin/sh
+# wallust wrapper (Hyprland 0.57 Lua config). Hyprland used to reload by itself when wallust
+# rewrote wallust/wallust-hyprland.conf, because hyprland.conf `source`d it. The Lua config
+# reads that file with io.open, so reload Hyprland after a successful `wallust run` instead.
+# On PATH ahead of /usr/bin for everything Hyprland starts (see lua/env.lua).
+/usr/bin/wallust "$@"
+rc=$?
+if [ "$1" = run ] && [ "$rc" = 0 ] && [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+    hyprctl reload >/dev/null 2>&1
+fi
+exit "$rc"

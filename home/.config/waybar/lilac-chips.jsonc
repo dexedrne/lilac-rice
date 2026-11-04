@@ -1,0 +1,88 @@
+{
+  "custom/powerprofile": {
+    "exec": "$HOME/.config/ryzen-tiers/waybar/PowerProfile.sh",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 8,
+    "exec-on-event": true,
+    "on-click": "$HOME/.config/ryzen-tiers/waybar/PowerProfile.sh cycle",
+    "on-click-right": "$HOME/.config/ryzen-tiers/waybar/PowerProfile.sh balanced",
+    "on-click-middle": "$HOME/.config/ryzen-tiers/waybar/PowerProfile.sh travel",
+    "on-scroll-up": "$HOME/.config/ryzen-tiers/waybar/PowerProfile.sh next",
+    "on-scroll-down": "$HOME/.config/ryzen-tiers/waybar/PowerProfile.sh prev",
+    "tooltip": true
+  },
+  "custom/cpuboost": {
+    "exec": "$HOME/.config/ryzen-tiers/waybar/CpuBoost.sh status",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 12,
+    "exec-on-event": true,
+    "on-click": "$HOME/.config/ryzen-tiers/waybar/CpuBoost.sh toggle",
+    "on-click-right": "$HOME/.config/ryzen-tiers/waybar/CpuBoost.sh auto",
+    "tooltip": true
+  },
+  "custom/toolshandle": {
+    "exec": "$HOME/.config/hypr/UserScripts/ToolsHandle.sh",
+    "return-type": "json",
+    "interval": 3,
+    "tooltip": true
+  },
+  "custom/screenrec": {
+    "exec": "$HOME/.config/hypr/UserScripts/ScreenRec.sh status",
+    "return-type": "json",
+    "interval": 1,
+    "on-click": "$HOME/.config/hypr/UserScripts/ScreenRec.sh toggle",
+    "on-click-right": "$HOME/.config/hypr/UserScripts/ScreenRec.sh folder",
+    "tooltip": true
+  },
+  "custom/kvm": {
+    "exec": "$HOME/.local/bin/kvm-picker status",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 11,
+    "exec-on-event": true,
+    "on-click": "$HOME/.local/bin/kvm-picker menu",
+    "on-click-right": "$HOME/.local/bin/kvm-picker reconnect-active",
+    "on-click-middle": "$HOME/.local/bin/kvm-picker all-off",
+    "tooltip": true
+  },
+  "clock#seconds": {
+    "interval": 1,
+    "format": " {:%I:%M:%S %p  ·  %a %b %d}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "calendar": {
+      "mode": "month",
+      "on-scroll": 1
+    }
+  },
+  "custom/tailscale": {
+    "exec": "$HOME/.config/hypr/UserScripts/TailscaleStatus.sh waybar",
+    "return-type": "json",
+    "interval": 10,
+    "on-click": "$HOME/.config/hypr/UserScripts/TailscaleStatus.sh show",
+    "on-click-right": "$HOME/.config/hypr/UserScripts/TailscaleStatus.sh dashboard",
+    "tooltip": true
+  },
+  "group/tools": {
+    "orientation": "inherit",
+    "drawer": {
+      "transition-duration": 250,
+      "children-class": "tool-child",
+      "transition-left-to-right": false,
+      "click-to-reveal": true
+    },
+    "modules": [
+      "custom/toolshandle",
+      "custom/screenrec"
+    ]
+  },
+  "group/chips": {
+    "orientation": "inherit",
+    "modules": [
+      "group/tools",
+      "custom/tailscale",
+      "custom/kvm"
+    ]
+  }
+}
