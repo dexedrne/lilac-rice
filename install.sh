@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copy this layer over an existing JaKooLit Hyprland-Dots installation.
-#   ./install.sh --copy        copy files, backing up replacements
+#   ./install.sh [--copy]      copy files, backing up replacements
 #   ./install.sh --dry-run     print operations without changing files
 #   ./install.sh --uninstall   remove unmodified layer files; backups stay
 #   ./install.sh --deps        print dependency notes
@@ -12,7 +12,7 @@ dry=0; uninstall=0
 for a in "$@"; do
   case "$a" in
     --copy) ;; --dry-run) dry=1 ;; --uninstall) uninstall=1 ;;
-    --deps) echo 'Install JaKooLit Hyprland-Dots and its dependencies first; this layer also uses quickshell, Python 3, jq, OBS and wl-clipboard.' ; exit 0 ;;
+    --deps) echo 'Install JaKooLit Hyprland-Dots and its dependencies first; this layer also uses quickshell, Python 3, jq and, for screen recording, OBS, wl-clipboard and the Python module websocket-client.' ; exit 0 ;;
     -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac

@@ -15,6 +15,7 @@ note() { notify-send -a "Screen recording" ${3:+-u "$3"} -i media-record "$1" "$
 wait_ws() { for _ in $(seq 1 60); do ws GetVersion >/dev/null && return 0; obs_up || return 1; sleep 0.5; done; return 1; }
 quit_obs() { local p; p=$(cat "$PIDF" 2>/dev/null); [ -n "$p" ] && kill -TERM "$p" 2>/dev/null; rm -f "$PIDF"; }
 start() {
+  python3 -c 'import websocket' 2>/dev/null || { note "Recording needs the Python module websocket-client" "See docs/make-it-yours.md in lilac-rice" critical; return 1; }
   if ! obs_up; then
     note "Starting OBS" "Recording begins in a few seconds"
     setsid nohup obs --collection "$COLL" --profile ScreenRec --minimize-to-tray --disable-shutdown-check >/dev/null 2>&1 &
