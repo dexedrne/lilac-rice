@@ -5,7 +5,7 @@ The layer requires Hyprland 0.57 or newer. Its `hyprland.lua` loads modules from
 this repository does not ship replacement copies of those files.
 
 `lua/vars.lua` reads app defaults from upstream `UserConfigs/01-UserDefaults.conf`
-and colours from `wallust/wallust-hyprland.conf`. `lua/animations.lua` reads
+and colors from `wallust/wallust-hyprland.conf`. `lua/animations.lua` reads
 `UserConfigs/UserAnimations.conf`. The animation keybind reloads the compositor
 after the upstream picker closes; reload manually if you launch that picker
 another way.
@@ -15,7 +15,7 @@ another way.
 | shim | behavior |
 |---|---|
 | `hyprctl` | translates legacy dispatch and keyword calls to the Lua API; other subcommands pass through to `/usr/bin/hyprctl` |
-| `wallust` | runs the real tool, then reloads compositor colours |
+| `wallust` | runs the real tool, then reloads compositor colors |
 | `hypr-monitors2lua` | converts an upstream monitor profile to Lua |
 
 The blur, layout and game-mode script overrides call the Lua actions directly.

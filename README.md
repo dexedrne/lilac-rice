@@ -24,8 +24,8 @@ The last command has to end with `config ok` before you log out or restart Hyprl
 
 It relies on upstream's file names and on Hyprland's Lua interface. Both can change, so check it against the versions you have.
 
-## Credits and licence
+Tests for the panel: `python3 -B -m unittest discover -s home/.config/quickshell/field-kit/tests -p 'test_*.py'`
+
+## Credits and license
 
 [NOTICE.md](NOTICE.md) says what comes from where. GPL-3.0-or-later, see [LICENSE](LICENSE).
-
-Tests for the panel: `python3 -B -m unittest discover -s home/.config/quickshell/field-kit/tests -p 'test_*.py'`

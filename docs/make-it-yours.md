@@ -1,6 +1,6 @@
 # Configure the layer
 
-Choose themes, bar layouts, terminal colours and wallpapers using the upstream
+Choose themes, bar layouts, terminal colors and wallpapers using the upstream
 Hyprland-Dots tools. This layer supplies no complete theme.
 
 ## Enable the chips
