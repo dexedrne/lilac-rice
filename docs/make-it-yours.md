@@ -3,7 +3,47 @@
 Choose themes, bar layouts, terminal colours and wallpapers using the upstream
 Hyprland-Dots tools. This layer supplies no complete theme.
 
-## Chips
+## Enable the chips
+
+Add `$HOME/.config/waybar/lilac-chips.jsonc` to the `include` array of your chosen
+Waybar layout, before other includes that might define the same module names.
+Add `group/chips` to a `modules-left`, `modules-center` or `modules-right` array.
+The group contains a recording drawer, Tailscale status and the KVM chip.
+
+In the selected upstream CSS file, put imports first:
+
+```css
+@import url("../lilac-chips.css");
+```
+
+That path assumes a style under `~/.config/waybar/style/`; adjust it for other
+locations. Restart Waybar after changing its configuration.
+
+Optional companion modules:
+
+| modules | install first |
+|---|---|
+| `custom/kvm` | [wl-kvm-bridge](https://github.com/dexedrne/wl-kvm-bridge) |
+| `custom/powerprofile`, `custom/cpuboost` | [ryzen-tiers](https://github.com/dexedrne/ryzen-tiers) |
+
+Add power and boost modules to your layout if wanted. Remove `custom/kvm` from
+`group/chips` if you do not use its companion. No fan-control module is included.
+
+## Screen recording
+
+The recording chip starts OBS, records the screen and closes OBS again. It needs OBS,
+`wl-clipboard` and the Python module websocket-client (`python-websocket-client` on
+Arch, `python3-websocket` on Debian and Ubuntu). Set up OBS once:
+
+1. Create a profile named `ScreenRec` and set its recording path to `~/Videos/Screencasts`,
+   the folder a right-click on the chip opens.
+2. Create a scene collection named `Screen` with a *Screen Capture (PipeWire)* source.
+   `SCREENREC_COLLECTION` picks another one.
+3. Under *Tools > WebSocket Server Settings* enable the server, leave the port at 4455 and
+   turn authentication off, because the script sends no password. Keep that port closed in
+   your firewall: whoever can reach it can control OBS.
+
+## Your own chips
 
 A chip is a Waybar custom module whose script prints JSON with `text`, `tooltip`
 and `class`. The states in `waybar/lilac-chips.css` are `ok`, `off`, `warn`,
@@ -35,5 +75,4 @@ array of strings, rather than several class names in one string.
 Set panel environment variables in your session's environment before starting
 Hyprland or quickshell. No location or monitor profile is bundled.
 
-OBS recording expects its local WebSocket server and the setup described in
-`hypr/UserScripts/obs_ws.py`; keep credentials in local state, outside this repo.
+Run `scripts/check-no-secrets.sh` before publishing changes to your fork.

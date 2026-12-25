@@ -1,91 +1,31 @@
 # lilac-rice
 
-A small Hyprland desktop layer: Lua configuration and CLI compatibility shims,
-a quickshell field-kit panel, and Waybar status chips.
+A small layer on top of [JaKooLit's Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots): a Lua config for Hyprland 0.57 and newer, a panel for network, weather and wallpapers, and status chips for Waybar.
 
-**Install [JaKooLit's Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots) first,
-then copy this layer.** Upstream supplies the desktop scripts, themes, launchers,
-notifications and wallpaper tooling. This repository supplies the additions listed below.
-See [NOTICE.md](NOTICE.md) for attribution.
-
-## Install
-
-The Lua configuration requires Hyprland 0.57 or newer. Install upstream and its
-dependencies before applying the layer. Save your working configuration first.
+It is not a complete desktop. Install JaKooLit's dots first, they bring the scripts, themes, launchers, notifications and wallpaper tools. There are no themes or wallpapers in here.
 
 ```sh
-./install.sh --dry-run     # inspect the copy operations
-./install.sh --copy        # copy only this layer over the upstream installation
-```
-
-The installer backs up replaced files as `*.pre-lilac` (numbered if a backup
-already exists). It preserves upstream files absent from this repository.
-`--uninstall` removes unmodified layer files; restore the backups yourself.
-
-The equivalent manual operation is to merge `home/` into your home directory,
-backing up files with the same paths. Keep the upstream directories in place.
-There is no stow mode: this is a copy layer over an existing desktop.
-
-Before restarting your compositor, run this yourself in the installed session:
-
-```sh
+git clone https://github.com/dexedrne/lilac-rice.git
+cd lilac-rice
+./install.sh --dry-run    # lists what it would copy
+./install.sh --copy
 env -u HYPRLAND_INSTANCE_SIGNATURE Hyprland --verify-config
 ```
 
-## Included additions
+The last command has to end with `config ok` before you log out or restart Hyprland. Files that get replaced stay next to the new ones as `*.pre-lilac`. `./install.sh --uninstall` removes the files you haven't changed, the backups you put back yourself.
 
-- `hypr/hyprland.lua` and `hypr/lua/`: Lua settings, bindings and window rules.
-  Upstream `.conf` files remain available to scripts that read them.
-- `hypr/compat/bin/`: legacy `hyprctl` translation, wallust colour reload and a
-  monitor-profile converter. See [docs/lua-compat.md](docs/lua-compat.md).
-- `quickshell/field-kit/`: network, weather and wallpaper panel; open it with
-  `SUPER+CTRL+W`. Requires quickshell and Python 3.
-- `hypr/UserScripts/`: recording through OBS WebSocket, Tailscale status and the
-  tools drawer handle. Requires `jq`; recording also uses OBS and `wl-clipboard`.
-- `waybar/lilac-chips.jsonc` and `lilac-chips.css`: module definitions, groups and
-  chip styles to merge into your chosen upstream bar.
+## What you get
 
-No full themes, wallpapers, terminal/music configuration or upstream asset bundle
-are included. Choose those in the upstream desktop.
+- **Lua config** for settings, key bindings and window rules. A small `hyprctl` translator keeps upstream's scripts working. Your monitor layout has to be converted once, see [docs/lua-compat.md](docs/lua-compat.md).
+- **Panel**, opens on the wallpapers with `SUPER+CTRL+W`. Needs `quickshell` and Python 3.
+- **Waybar chips** for Tailscale and for screen recording with OBS, plus chips for [wl-kvm-bridge](https://github.com/dexedrne/wl-kvm-bridge) and [ryzen-tiers](https://github.com/dexedrne/ryzen-tiers) if you use those. Need `jq`. You add them to your Waybar config yourself.
 
-## Enable the chips
+[docs/make-it-yours.md](docs/make-it-yours.md) shows how to add the chips, what recording needs, and where to set the browser, the keyboard layout and the place for the weather.
 
-Add `$HOME/.config/waybar/lilac-chips.jsonc` to the `include` array of your chosen
-Waybar layout, before other includes that might define the same module names.
-Add `group/chips` to a `modules-left`, `modules-center` or `modules-right` array.
-The group contains a recording drawer, Tailscale status and the KVM chip.
+It relies on upstream's file names and on Hyprland's Lua interface. Both can change, so check it against the versions you have.
 
-In the selected upstream CSS file, put imports first:
+## Credits and licence
 
-```css
-@import url("../lilac-chips.css");
-```
+[NOTICE.md](NOTICE.md) says what comes from where. GPL-3.0-or-later, see [LICENSE](LICENSE).
 
-That path assumes a style under `~/.config/waybar/style/`; adjust it for other
-locations. Restart Waybar after changing its configuration.
-
-Optional companion modules:
-
-| modules | install first |
-|---|---|
-| `custom/kvm` | [wl-kvm-bridge](https://github.com/dexedrne/wl-kvm-bridge) |
-| `custom/powerprofile`, `custom/cpuboost` | [ryzen-tiers](https://github.com/dexedrne/ryzen-tiers) |
-
-Add power and boost modules to your layout if wanted. Remove `custom/kvm` from
-`group/chips` if you do not use its companion. No fan-control module is included.
-
-## Configure and check
-
-See [docs/make-it-yours.md](docs/make-it-yours.md) for panel settings and adding a
-chip. Run `scripts/check-no-secrets.sh` before publishing changes to your fork.
-
-Offline panel checks (no compositor or network required):
-
-```sh
-python3 -B -m unittest discover -s home/.config/quickshell/field-kit/tests -p 'test_*.py'
-```
-
-The layer depends on upstream file names and on the Lua compositor interface;
-check compatibility with your installed versions before applying it.
-
-Licence: GPL-3.0-or-later; see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+Tests for the panel: `python3 -B -m unittest discover -s home/.config/quickshell/field-kit/tests -p 'test_*.py'`
